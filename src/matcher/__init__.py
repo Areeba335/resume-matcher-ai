@@ -1,1 +1,1 @@
-
+"""Resume matcher package."""

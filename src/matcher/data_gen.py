@@ -1,214 +1,163 @@
+"""Seeded synthetic data: candidates, jobs and application outcomes.
 
-import random
-import json
+Standard library only. The same seed always gives byte-identical files.
+"""
 import argparse
+import json
+import random
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from datetime import datetime, timedelta
+
+N_CANDIDATES, N_JOBS, N_APPLICATIONS = 300, 60, 1200
+# Fixed window (never datetime.now(), which would break reproducibility)
+START = datetime(2026, 1, 1, tzinfo=timezone.utc)
+END = datetime(2026, 7, 1, tzinfo=timezone.utc)
+
+CITIES = ["Karachi", "Lahore", "Islamabad", "Dubai", "London", "Berlin", "Toronto", "Remote"]
+
+# canonical skill -> spellings seen in real resumes
+ALIASES = {
+    "Python": ["Python", "Python3"],
+    "SQL": ["SQL", "MySQL"],
+    "JavaScript": ["JavaScript", "JS"],
+    "Node.js": ["Node.js", "NodeJS", "Node"],
+    "React": ["React", "React.js", "ReactJS"],
+    "Machine Learning": ["Machine Learning", "ML"],
+    "Docker": ["Docker"],
+    "AWS": ["AWS", "Amazon Web Services"],
+    "FastAPI": ["FastAPI", "Fast API"],
+    "Git": ["Git", "GitHub"],
+    "PostgreSQL": ["PostgreSQL", "Postgres"],
+    "scikit-learn": ["scikit-learn", "sklearn"],
+    "Java": ["Java"],
+    "Excel": ["Excel", "MS Excel"],
+}
+
+ROLES = {
+    "Data Analyst": ["SQL", "Excel", "Python", "PostgreSQL", "Git"],
+    "ML Engineer": ["Python", "Machine Learning", "scikit-learn", "Docker", "AWS", "SQL"],
+    "Backend Developer": ["Python", "FastAPI", "PostgreSQL", "Docker", "Git", "Node.js"],
+    "Frontend Developer": ["JavaScript", "React", "Git", "Node.js"],
+    "Full Stack Developer": ["JavaScript", "React", "Node.js", "SQL", "Docker", "Git"],
+    "Java Developer": ["Java", "SQL", "Git", "Docker", "AWS"],
+}
 
 
-# Skills used to generate synthetic candidate and job data
-SKILLS = [
-    "Python", "python ", "Java", "C++", "JavaScript",
-    "React", "Node.js", "NodeJS", "HTML", "CSS",
-    "SQL", "Django", "Flask", "Machine Learning",
-    "Data Analysis", "FastAPI", "Git", "AWS"
-]
-
-CITIES = [
-    "Lahore", "Karachi", "Islamabad", "Faisalabad",
-    "Rawalpindi", "Multan", "Peshawar"
-]
-
-START_DATE = datetime(2026, 1, 1)
-END_DATE = datetime(2026, 6, 30)
+def messy(rng, skill):
+    """Return a skill with a random alias, casing and stray spaces."""
+    text = rng.choice(ALIASES[skill])
+    text = rng.choices([text, text.lower(), text.upper()], weights=[70, 20, 10])[0]
+    if rng.random() < 0.10:
+        text += " "
+    if rng.random() < 0.05:
+        text = " " + text
+    return text
 
 
-def random_date(rng, start, end):
-    """Generate a random date between two dates."""
-    days = (end - start).days
-    return start + timedelta(days=rng.randint(0, days))
+def iso(moment):
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def generate_candidates(rng, total=300):
-    """Generate synthetic candidate profiles."""
-    candidates = []
+def make_candidates(rng):
+    rows, truth = [], {}
+    for i in range(1, N_CANDIDATES + 1):
+        cid = f"C{i:04d}"
+        role = rng.choice(list(ROLES))
+        fresh = rng.random() < 0.20
+        sparse = rng.random() < 0.10
+        years = 0 if fresh else rng.randint(1, 12)
+        if sparse:
+            count = rng.randint(0, 2)
+        else:
+            count = rng.randint(2, 3) if fresh else rng.randint(3, len(ROLES[role]))
+        skills = rng.sample(ROLES[role], min(count, len(ROLES[role])))
+        if not sparse and rng.random() < 0.30:
+            extra = rng.choice(list(ALIASES))
+            if extra not in skills:
+                skills.append(extra)
+        raw = [messy(rng, s) for s in skills]
 
-    for i in range(1, total + 1):
-        years_exp = rng.choice([0, 0, 0, 1, 2, 3, 4, 5])
+        if sparse:
+            resume = "Looking for opportunities." if rng.random() < 0.5 else ""
+        elif fresh:
+            resume = f"Fresh graduate interested in {role} roles. Coursework and projects: {', '.join(raw)}."
+        else:
+            resume = f"{role} with {years} years of experience. Skills: {', '.join(raw)}."
 
-        raw_skills = rng.sample(SKILLS, k=rng.randint(2, 6))
-
-        skills_text = ", ".join(raw_skills)
-
-        candidate = {
-            "candidate_id": f"CAND-{i:03d}",
-            "city": rng.choice(CITIES),
-            "years_exp": years_exp,
-            "raw_skills": raw_skills,
-            "resume_text": (
-                f"Candidate with {years_exp} years of experience. "
-                f"Skills include {skills_text}."
-            )
-        }
-
-        candidates.append(candidate)
-
-    return candidates
-
-
-def generate_jobs(rng, total=60):
-    """Generate synthetic job postings."""
-
-    job_titles = [
-        "Python Developer",
-        "Frontend Developer",
-        "Backend Developer",
-        "Data Analyst",
-        "Machine Learning Engineer",
-        "Software Engineer",
-        "Full Stack Developer",
-        "Java Developer"
-    ]
-
-    jobs = []
-
-    for i in range(1, total + 1):
-        required = rng.sample(SKILLS, k=rng.randint(2, 4))
-
-        remaining = [skill for skill in SKILLS if skill not in required]
-        preferred = rng.sample(remaining, k=2)
-
-        created_at = random_date(
-            rng,
-            START_DATE,
-            datetime(2026, 4, 30)
-        )
-
-        job = {
-            "job_id": f"JOB-{i:03d}",
-            "title": rng.choice(job_titles),
-            "required_skills": required,
-            "preferred_skills": preferred,
-            "created_at": created_at.isoformat()
-        }
-
-        jobs.append(job)
-
-    return jobs
+        rows.append({"candidate_id": cid, "city": rng.choice(CITIES), "years_exp": years,
+                     "raw_skills": raw, "resume_text": resume})
+        truth[cid] = set(skills)  # clean skills, used only to score outcomes
+    return rows, truth
 
 
-def generate_outcomes(rng, candidates, jobs, total=1200):
-    """Generate synthetic job application outcomes."""
-
-    all_pairs = [
-        (candidate, job)
-        for candidate in candidates
-        for job in jobs
-    ]
-
-    selected_pairs = rng.sample(all_pairs, total)
-
-    outcomes = []
-
-    for candidate, job in selected_pairs:
-
-        candidate_skills = {
-            skill.strip().lower()
-            for skill in candidate["raw_skills"]
-        }
-
-        required_skills = {
-            skill.strip().lower()
-            for skill in job["required_skills"]
-        }
-
-        matched_skills = len(candidate_skills & required_skills)
-
-        # Candidates with more matching skills
-        # have a higher chance of being shortlisted.
-        probability = 0.15 + (
-            0.65 * matched_skills / len(required_skills)
-        )
-
-        if candidate["years_exp"] == 0:
-            probability *= 0.8
-
-        probability = min(probability, 0.95)
-
-        shortlisted = int(rng.random() < probability)
-
-        job_date = datetime.fromisoformat(job["created_at"])
-
-        applied_at = random_date(
-            rng,
-            job_date,
-            END_DATE
-        )
-
-        outcome = {
-            "candidate_id": candidate["candidate_id"],
-            "job_id": job["job_id"],
-            "applied_at": applied_at.isoformat(),
-            "shortlisted": shortlisted
-        }
-
-        outcomes.append(outcome)
-
-    return outcomes
+def make_jobs(rng):
+    rows, truth = [], {}
+    for i in range(1, N_JOBS + 1):
+        jid = f"J{i:03d}"
+        role = rng.choice(list(ROLES))
+        pool = ROLES[role]
+        required = rng.sample(pool, rng.randint(2, 3))
+        rest = [s for s in pool if s not in required]
+        preferred = rng.sample(rest, rng.randint(1, min(2, len(rest))))
+        # first job opens on day 0 so the data covers the whole window
+        offset = 0 if i == 1 else rng.randint(0, 150)
+        created = START + timedelta(days=offset, seconds=rng.randrange(86400))
+        rows.append({"job_id": jid, "title": role,
+                     "required_skills": [messy(rng, s) for s in required],
+                     "preferred_skills": [messy(rng, s) for s in preferred],
+                     "created_at": iso(created)})
+        truth[jid] = (set(required), set(preferred), created)
+    return rows, truth
 
 
-def save_jsonl(data, file_path):
-    """Save records in JSON Lines format."""
+def make_applications(rng, candidates, cand_truth, job_truth):
+    years = {c["candidate_id"]: c["years_exp"] for c in candidates}
+    pairs = [(c, j) for c in cand_truth for j in job_truth]
+    rows = []
+    for cid, jid in rng.sample(pairs, N_APPLICATIONS):  # no duplicate applications
+        required, preferred, created = job_truth[jid]
+        skills = cand_truth[cid]
+        # better skill overlap -> higher chance of shortlist, plus randomness
+        chance = (0.05
+                  + 0.55 * len(skills & required) / len(required)
+                  + 0.20 * len(skills & preferred) / len(preferred)
+                  + 0.01 * min(years[cid], 10))
+        window = min(int((END - created).total_seconds()), 30 * 86400)
+        applied = created + timedelta(seconds=rng.randrange(window))
+        rows.append({"candidate_id": cid, "job_id": jid, "applied_at": iso(applied),
+                     "shortlisted": int(rng.random() < chance)})
+    rows.sort(key=lambda r: (r["applied_at"], r["candidate_id"], r["job_id"]))
+    return rows
 
-    with open(file_path, "w", encoding="utf-8", newline="\n") as file:
-        for record in data:
-            file.write(
-                json.dumps(
-                    record,
-                    sort_keys=True,
-                    ensure_ascii=False
-                ) + "\n"
-            )
 
-
-def generate_dataset(seed=42, output_dir=None):
-    """Generate and save all synthetic datasets."""
-
+def generate(seed=42):
     rng = random.Random(seed)
+    candidates, cand_truth = make_candidates(rng)
+    jobs, job_truth = make_jobs(rng)
+    applications = make_applications(rng, candidates, cand_truth, job_truth)
+    return {"candidates": candidates, "jobs": jobs, "applications": applications}
 
-    if output_dir is None:
-        project_root = Path(__file__).resolve().parents[2]
-        output_dir = project_root / "data" / "synthetic"
 
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+def write_jsonl(data, out_dir):
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, rows in data.items():
+        # newline="\n" keeps Windows and Linux output identical
+        with open(out / f"{name}.jsonl", "w", encoding="utf-8", newline="\n") as fh:
+            for row in rows:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
-    candidates = generate_candidates(rng)
-    jobs = generate_jobs(rng)
-    outcomes = generate_outcomes(rng, candidates, jobs)
 
-    save_jsonl(candidates, output_dir / "candidates.jsonl")
-    save_jsonl(jobs, output_dir / "jobs.jsonl")
-    save_jsonl(outcomes, output_dir / "outcomes.jsonl")
-
-    print(f"Generated {len(candidates)} candidates.")
-    print(f"Generated {len(jobs)} jobs.")
-    print(f"Generated {len(outcomes)} application outcomes.")
-    print(f"Files saved in: {output_dir}")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--out", default="data/synthetic")
+    args = parser.parse_args()
+    data = generate(args.seed)
+    write_jsonl(data, args.out)
+    for name, rows in data.items():
+        print(f"{name}: {len(rows)} rows -> {args.out}/{name}.jsonl")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Generate synthetic Resume Matcher AI data."
-    )
-
-    parser.add_argument(
-        "--seed",
-        type=int,
-        default=42,
-        help="Random seed for reproducible data."
-    )
-
-    args = parser.parse_args()
-
-    generate_dataset(seed=args.seed)
+    main()
