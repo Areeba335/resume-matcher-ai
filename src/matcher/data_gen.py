@@ -13,7 +13,7 @@ N_CANDIDATES, N_JOBS, N_APPLICATIONS = 300, 60, 1200
 START = datetime(2026, 1, 1, tzinfo=timezone.utc)
 END = datetime(2026, 7, 1, tzinfo=timezone.utc)
 
-CITIES = ["Karachi", "Lahore", "Islamabad", "Dubai", "London", "Berlin", "Toronto", "Remote"]
+CITIES = ["Lahore", "Karachi", "Islamabad", "Peshawar", "Multan"]
 
 # canonical skill -> spellings seen in real resumes
 ALIASES = {
@@ -31,13 +31,15 @@ ALIASES = {
     "scikit-learn": ["scikit-learn", "sklearn"],
     "Java": ["Java"],
     "Excel": ["Excel", "MS Excel"],
+    "Vue.js": ["Vue.js", "Vue", "Vue3"],
+    "C++": ["C++", "CPP"],
 }
 
 ROLES = {
     "Data Analyst": ["SQL", "Excel", "Python", "PostgreSQL", "Git"],
-    "ML Engineer": ["Python", "Machine Learning", "scikit-learn", "Docker", "AWS", "SQL"],
+    "ML Engineer": ["Python", "Machine Learning", "scikit-learn", "Docker", "AWS", "SQL", "C++"],
     "Backend Developer": ["Python", "FastAPI", "PostgreSQL", "Docker", "Git", "Node.js"],
-    "Frontend Developer": ["JavaScript", "React", "Git", "Node.js"],
+    "Frontend Developer": ["JavaScript", "React", "Vue.js", "Git", "Node.js"],
     "Full Stack Developer": ["JavaScript", "React", "Node.js", "SQL", "Docker", "Git"],
     "Java Developer": ["Java", "SQL", "Git", "Docker", "AWS"],
 }
@@ -65,7 +67,7 @@ def make_candidates(rng):
         role = rng.choice(list(ROLES))
         fresh = rng.random() < 0.20
         sparse = rng.random() < 0.10
-        years = 0 if fresh else rng.randint(1, 12)
+        years = 0 if fresh else rng.randint(1, 6)
         if sparse:
             count = rng.randint(0, 2)
         else:
@@ -135,7 +137,7 @@ def generate(seed=42):
     candidates, cand_truth = make_candidates(rng)
     jobs, job_truth = make_jobs(rng)
     applications = make_applications(rng, candidates, cand_truth, job_truth)
-    return {"candidates": candidates, "jobs": jobs, "applications": applications}
+    return {"candidates": candidates, "jobs": jobs, "outcomes": applications}
 
 
 def write_jsonl(data, out_dir):

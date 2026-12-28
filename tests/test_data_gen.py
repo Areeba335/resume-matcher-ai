@@ -4,7 +4,7 @@ import sys
 
 from matcher.data_gen import generate
 
-FILES = ["candidates.jsonl", "jobs.jsonl", "applications.jsonl"]
+FILES = ["candidates.jsonl", "jobs.jsonl", "outcomes.jsonl"]
 
 
 def run(out, hash_seed):
@@ -29,21 +29,21 @@ def test_row_counts_and_unique_ids():
     data = generate(42)
     assert len(data["candidates"]) == 300
     assert len(data["jobs"]) == 60
-    assert len(data["applications"]) == 1200
+    assert len(data["outcomes"]) == 1200
     assert len({c["candidate_id"] for c in data["candidates"]}) == 300
     assert len({j["job_id"] for j in data["jobs"]}) == 60
-    assert len({(a["candidate_id"], a["job_id"]) for a in data["applications"]}) == 1200
+    assert len({(a["candidate_id"], a["job_id"]) for a in data["outcomes"]}) == 1200
 
 
 def test_outcomes_are_valid():
     data = generate(42)
     created = {j["job_id"]: j["created_at"] for j in data["jobs"]}
     ids = {c["candidate_id"] for c in data["candidates"]}
-    for a in data["applications"]:
+    for a in data["outcomes"]:
         assert a["candidate_id"] in ids
         assert a["shortlisted"] in (0, 1)
         assert a["applied_at"] >= created[a["job_id"]]
-    months = {a["applied_at"][:7] for a in data["applications"]}
+    months = {a["applied_at"][:7] for a in data["outcomes"]}
     assert months == {f"2026-{m:02d}" for m in range(1, 7)}
 
 

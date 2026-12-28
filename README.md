@@ -19,7 +19,7 @@ Written to `data/synthetic/` (not committed; regenerate any time). Seed defaults
 |---|---|---|
 | candidates.jsonl | 300 | candidate_id, city, years_exp, raw_skills, resume_text |
 | jobs.jsonl | 60 | job_id, title, required_skills, preferred_skills, created_at |
-| applications.jsonl | 1200 | candidate_id, job_id, applied_at, shortlisted |
+| outcomes.jsonl | 1200 | candidate_id, job_id, applied_at, shortlisted |
 
 Timestamps cover January to June 2026. Skills are deliberately messy (aliases,
 casing, stray spaces), and some profiles are fresh graduates or nearly empty.
